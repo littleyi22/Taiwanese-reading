@@ -1,0 +1,727 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>台語朗讀評審快記工具</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    input[type=number]::-webkit-inner-spin-button, 
+    input[type=number]::-webkit-outer-spin-button { 
+      -webkit-appearance: none; 
+      margin: 0; 
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 6px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background-color: #fb7185; /* rose-400 */
+      border-radius: 20px;
+    }
+    @keyframes fadeInDown {
+      from { opacity: 0; transform: translate(-50%, -20px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+    .animate-fade-in-down {
+      animation: fadeInDown 0.3s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-gradient-to-br from-[#fff1f2] via-[#ffe4e6] to-[#fecdd3] p-4 sm:p-6 font-sans text-slate-800 min-h-screen flex flex-col relative">
+
+  <div id="toast" class="hidden fixed top-6 left-1/2 -translate-x-1/2 z-[200] bg-rose-800 text-white px-6 py-3 rounded-full shadow-lg flex items-center gap-2 animate-fade-in-down">
+    <i data-lucide="check-circle-2" class="w-5 h-5 text-rose-300"></i>
+    <span id="toastMessage"></span>
+  </div>
+
+  <div id="aiModal" class="hidden fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[100] flex items-center justify-center p-4 transition-opacity">
+    <div class="bg-white rounded-3xl shadow-2xl p-8 max-w-md w-full text-center relative animate-fade-in-down">
+      <div class="w-16 h-16 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mx-auto mb-4">
+        <i data-lucide="sparkles" class="w-8 h-8"></i>
+      </div>
+      <h3 class="text-2xl font-bold text-rose-900 mb-2">專屬 AI 生成功能</h3>
+      <p class="text-slate-600 mb-6 leading-relaxed">
+        您目前使用的是「純紀錄版」工具。<br>
+        若要體驗 AI 自動幫您撰寫流暢、專業的評語，請前往完整的 <strong>AI 版</strong>！
+      </p>
+      <div class="flex flex-col sm:flex-row gap-3 justify-center">
+        <button onclick="closeAIModal()" class="px-6 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium rounded-xl transition-colors">
+          繼續紀錄
+        </button>
+        <a href="https://gemini.google.com/share/2620718d6186" target="_blank" class="px-6 py-2.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-xl transition-colors flex items-center justify-center gap-2 shadow-sm shadow-rose-200">
+          前往 AI 版體驗 <i data-lucide="external-link" class="w-4 h-4"></i>
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <input type="file" accept=".json" id="fileInput" class="hidden" onchange="importData(event)">
+
+  <div class="max-w-7xl mx-auto space-y-6 flex flex-col min-h-[calc(100vh-3rem)] w-full">
+    
+    <header class="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <div class="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center text-rose-600 flex-shrink-0">
+          <i data-lucide="mic-2" class="w-7 h-7"></i>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+            <h1 class="text-xl sm:text-2xl font-bold text-rose-900 tracking-wide whitespace-nowrap">台語朗讀評審快記工具</h1>
+            <span class="bg-rose-100 text-rose-700 text-xs font-bold px-2.5 py-1 rounded-full whitespace-nowrap">1.0版</span>
+          </div>
+          <p class="text-xs sm:text-sm text-rose-700/70 mt-1">專業・高效・精準 | 自動存檔保護您的心血</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="bg-white/80 backdrop-blur-sm rounded-full px-4 py-2 sm:py-2.5 flex items-center gap-2 shadow-sm border border-rose-100 hidden sm:flex">
+          <i data-lucide="users" class="w-4 h-4 text-rose-500"></i>
+          <span class="text-sm font-medium text-rose-800">選手總數</span>
+          <span class="bg-rose-100 text-rose-800 text-sm font-bold px-3 py-1 rounded-full" id="totalStudentsCount">30</span>
+        </div>
+        
+        <button onclick="toggleManageMode()" id="manageModeBtn" class="bg-fuchsia-50 hover:bg-fuchsia-100 text-fuchsia-700 border border-fuchsia-200 rounded-full px-4 py-2 sm:py-2.5 flex items-center gap-2 text-sm font-bold transition-all shadow-sm">
+          <i data-lucide="settings-2" class="w-4 h-4"></i>
+          <span id="manageModeText">標籤管理</span>
+        </button>
+        <button onclick="document.getElementById('fileInput').click()" class="bg-white/80 hover:bg-white text-rose-700 border border-rose-200 rounded-full px-3 sm:px-4 py-2 sm:py-2.5 flex items-center gap-2 text-sm font-medium transition-all shadow-sm">
+          <i data-lucide="upload" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">匯入</span>
+        </button>
+        <button onclick="exportData()" class="bg-white/80 hover:bg-white text-rose-700 border border-rose-200 rounded-full px-3 sm:px-4 py-2 sm:py-2.5 flex items-center gap-2 text-sm font-medium transition-all shadow-sm">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">匯出</span>
+        </button>
+        <button onclick="clearLocalStorage()" class="bg-amber-50 hover:bg-amber-100 text-amber-600 border border-amber-200 rounded-full px-3 py-2 sm:py-2.5 flex items-center gap-2 text-sm font-medium transition-all shadow-sm" title="清除所有資料與紀錄">
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </header>
+
+    <div class="flex flex-col lg:flex-row gap-6 flex-1">
+      
+      <div class="w-full lg:w-[280px] flex-shrink-0 bg-white/90 backdrop-blur-sm rounded-3xl p-5 sm:p-6 shadow-sm border border-rose-100/50 lg:h-[calc(100vh-140px)] lg:sticky lg:top-6 overflow-y-auto custom-scrollbar">
+        <h2 class="text-lg font-bold text-rose-900 mb-6 flex items-center gap-2">
+          <i data-lucide="user-circle" class="w-5 h-5 text-rose-700"></i> 選手座號
+        </h2>
+        <div id="studentListContainer" class="grid grid-cols-5 sm:grid-cols-6 lg:grid-cols-3 gap-2 sm:gap-3">
+          </div>
+      </div>
+
+      <div class="flex-1 space-y-6">
+        
+        <div class="bg-white/95 backdrop-blur-sm rounded-3xl p-5 sm:p-8 shadow-sm border border-rose-100/50 relative">
+          
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+            <div class="flex items-center gap-4">
+              <div class="w-12 h-12 bg-rose-500 rounded-2xl flex items-center justify-center text-white shadow-inner flex-shrink-0">
+                <i data-lucide="user-circle" class="w-7 h-7"></i>
+              </div>
+              <div>
+                <h2 class="text-xl sm:text-2xl font-bold text-rose-900 flex items-baseline gap-2">
+                  第 <span id="displayCurrentId"></span> 號選手
+                </h2>
+                <p class="text-sm text-rose-700/70 mt-1">
+                  已選取 <span id="displayTagCount" class="font-bold text-rose-600">0</span> 個表現點
+                </p>
+              </div>
+            </div>
+            
+            <div class="flex items-center gap-2 bg-rose-50 p-2 rounded-xl border border-rose-100">
+              <input type="text" id="inputClassId" placeholder="輸入班級(選填)" oninput="updateCurrentStudent('classId', this.value)" class="w-24 px-3 py-2 bg-white border border-rose-200 rounded-lg text-sm focus:ring-2 focus:ring-rose-300 outline-none">
+              <input type="text" id="inputName" placeholder="輸入姓名(選填)" oninput="updateCurrentStudent('name', this.value)" class="w-28 px-3 py-2 bg-white border border-rose-200 rounded-lg text-sm focus:ring-2 focus:ring-rose-300 outline-none">
+            </div>
+          </div>
+
+          <div id="articleSection" class="mb-8 bg-rose-50/50 p-4 sm:p-5 rounded-2xl border border-rose-100 transition-all">
+            <h3 class="text-sm font-bold text-rose-800 mb-4 flex items-center gap-2">
+              <span class="w-1.5 h-4 bg-rose-500 rounded-full"></span> 朗讀篇目
+            </h3>
+            <div id="articlesContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+              </div>
+            <div class="flex gap-2">
+              <input type="text" id="newArticleInput" onkeypress="if(event.key === 'Enter') addCustomArticle()" placeholder="新增朗讀篇目 (所有選手皆可使用)..." class="flex-1 px-4 py-2.5 bg-white border border-rose-200 rounded-xl focus:ring-2 focus:ring-rose-300 outline-none text-sm text-slate-700">
+              <button onclick="addCustomArticle()" class="px-4 bg-rose-200 hover:bg-rose-300 text-rose-900 rounded-xl flex items-center justify-center transition-colors text-sm font-medium">新增</button>
+            </div>
+          </div>
+
+          <div id="tagsContainer" class="space-y-6">
+            </div>
+        </div>
+
+        <div class="bg-white/95 backdrop-blur-sm rounded-3xl p-5 sm:p-6 shadow-sm border border-rose-100/50 flex flex-col xl:flex-row xl:items-start gap-6 justify-between relative overflow-hidden">
+          <div class="absolute top-0 right-0 w-64 h-64 bg-rose-400/10 rounded-full blur-3xl pointer-events-none -translate-y-1/2 translate-x-1/2"></div>
+          
+          <div class="flex flex-col sm:flex-row items-start sm:items-center gap-4 sm:gap-8 relative z-10 w-full xl:w-auto">
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 w-full sm:w-auto">
+              <span class="text-sm font-bold text-rose-800 flex-shrink-0">語氣設定</span>
+              <div class="flex flex-wrap bg-rose-50 p-1 rounded-xl w-full sm:w-auto">
+                <button class="flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all bg-white text-rose-700 shadow-sm border border-rose-100">正面鼓勵</button>
+                <button class="flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-rose-700/60">中肯建議</button>
+                <button class="flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-rose-700/60">嚴謹叮嚀</button>
+              </div>
+            </div>
+            <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 w-full sm:w-auto">
+              <span class="text-sm font-bold text-rose-800 flex-shrink-0">字數長度</span>
+              <div class="flex flex-wrap bg-rose-50 p-1 rounded-xl w-full sm:w-auto">
+                <button class="flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-rose-700/60">短</button>
+                <button class="flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all bg-white text-rose-700 shadow-sm border border-rose-100">中</button>
+                <button class="flex-1 sm:flex-none px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-medium transition-all text-rose-700/60">長</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-col gap-3 relative z-10 w-full xl:w-56">
+            <button onclick="showAIModal()" class="w-full px-4 py-2.5 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all shadow-sm shadow-rose-200 hover:-translate-y-0.5">
+              <i data-lucide="sparkles" class="w-4 h-4 fill-current"></i> 生成評語
+            </button>
+            <button onclick="exportToPDF()" class="w-full px-4 py-2.5 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all shadow-sm hover:-translate-y-0.5">
+              <i data-lucide="printer" class="w-4 h-4"></i> 匯出 PDF 總表
+            </button>
+            <a href="https://gemini.google.com/share/2620718d6186" target="_blank" class="w-full px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-800 border border-rose-200 rounded-xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 transition-all shadow-sm hover:-translate-y-0.5">
+              <i data-lucide="external-link" class="w-4 h-4"></i> 前往 AI 版工具
+            </a>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <footer class="mt-auto pt-6 pb-4 text-center border-t border-rose-200/50">
+      <div class="flex items-center justify-center gap-2 text-rose-700 font-bold text-xs sm:text-sm mb-3 bg-white/80 backdrop-blur-sm inline-flex px-4 py-1.5 rounded-full shadow-sm border border-rose-100">
+        <i data-lucide="save" class="w-4 h-4"></i>
+        <span>系統已啟用 LocalStorage 自動存檔機制，資料將安全保存在您的設備中。</span>
+      </div>
+      <p class="text-rose-800/60 text-xs sm:text-sm font-medium tracking-wide block">
+        &copy; <span id="currentYear"></span> 奕鈞老師 版權所有 | 語文競賽輔助系統
+      </p>
+    </footer>
+
+  </div>
+
+  <script>
+    // === 核心資料與狀態 ===
+    const TOTAL_STUDENTS = 30;
+    const LS_KEY = 'TWReadingJudgeTool_v1.0_Data'; // 更新 Storage Key
+    
+    let currentId = 1;
+    let isManageMode = false;
+    let customArticles = [];
+    let globalCustomTags = { 0: [], 1: [], 2: [] }; 
+    
+    // 初始化學生資料
+    let studentsData = Array.from({ length: TOTAL_STUDENTS }).map((_, idx) => ({
+      id: idx + 1,
+      classId: '',
+      name: '',
+      article: '',
+      selectedTags: [],
+      errorCount: 0,
+      errorPronunciation: '',
+      useErrorPronunciation: true,
+      textInterpretation: '',
+      useTextInterpretation: true,
+      generatedComment: ''
+    }));
+
+    // ★ 更新為台語朗讀專用標籤 ★
+    let TAG_CATEGORIES = [
+      {
+        title: '語音 (45%)：發音及聲調',
+        strengths: ['咬字清晰', '變調準確', '發音道地', '入聲字短促有力', '音韻優美', '閉唇音標準', '鼻音精準'],
+        weaknesses: ['略帶華語腔', '變調需加強', '入聲字可更輕快', '部分咬字含糊', '閉唇音/鼻音需留意', '促音不明顯']
+      },
+      {
+        title: '聲情 (45%)：語調、語氣',
+        strengths: ['抑揚頓挫分明', '情感真摯', '語氣生動', '節奏掌握得宜', '層次豐富', '氣口極佳', '渲染力強'],
+        weaknesses: ['語氣較為平淡', '情感略顯誇張', '語速建議放慢', '斷句可再斟酌', '輕重音需更明確', '讀破句']
+      },
+      {
+        title: '臺風 (10%)：儀容、態度、表情',
+        strengths: ['儀態端莊', '從容自信', '眼神交流佳', '表情自然生動', '具大將之風', '台風穩健'],
+        weaknesses: ['略顯緊張', '眼神易飄忽', '面部表情較少', '肢體動作稍多', '站姿可更挺拔', '未與台下交流']
+      }
+    ];
+
+    // === LocalStorage 自動存檔機制 ===
+    function autoSave() {
+      const dataToSave = { studentsData, customArticles, globalCustomTags, TAG_CATEGORIES };
+      localStorage.setItem(LS_KEY, JSON.stringify(dataToSave));
+    }
+
+    function loadSavedData() {
+      const saved = localStorage.getItem(LS_KEY);
+      if (saved) {
+        try {
+          const parsed = JSON.parse(saved);
+          if (parsed.studentsData) studentsData = parsed.studentsData;
+          if (parsed.customArticles) customArticles = parsed.customArticles;
+          if (parsed.globalCustomTags) globalCustomTags = parsed.globalCustomTags;
+          if (parsed.TAG_CATEGORIES) TAG_CATEGORIES = parsed.TAG_CATEGORIES;
+        } catch (e) { console.error("存檔解析失敗", e); }
+      }
+    }
+
+    function clearLocalStorage() {
+      if (confirm('確定要清除所有資料與紀錄嗎？這會將系統還原到初始狀態。')) {
+        localStorage.removeItem(LS_KEY);
+        location.reload();
+      }
+    }
+
+    // === 標籤管理模式邏輯 ===
+    function toggleManageMode() {
+      isManageMode = !isManageMode;
+      const btn = document.getElementById('manageModeBtn');
+      const text = document.getElementById('manageModeText');
+      const articleSec = document.getElementById('articleSection');
+      
+      if (isManageMode) {
+        btn.classList.replace('bg-fuchsia-50', 'bg-amber-500');
+        btn.classList.replace('hover:bg-fuchsia-100', 'hover:bg-amber-600');
+        btn.classList.replace('text-fuchsia-700', 'text-white');
+        btn.classList.replace('border-fuchsia-200', 'border-amber-600');
+        text.textContent = '完成管理';
+        articleSec.classList.add('hidden'); 
+        showToast("✏️ 已進入標籤編輯模式，可直接調整。");
+      } else {
+        btn.classList.replace('bg-amber-500', 'bg-fuchsia-50');
+        btn.classList.replace('hover:bg-amber-600', 'hover:bg-fuchsia-100');
+        btn.classList.replace('text-white', 'text-fuchsia-700');
+        btn.classList.replace('border-amber-600', 'border-fuchsia-200');
+        text.textContent = '標籤管理';
+        articleSec.classList.remove('hidden');
+      }
+      renderTags();
+    }
+
+    function moveBaseTag(catIdx, type, tagIdx, direction) {
+      const arr = TAG_CATEGORIES[catIdx][type];
+      if (tagIdx + direction < 0 || tagIdx + direction >= arr.length) return;
+      const temp = arr[tagIdx];
+      arr[tagIdx] = arr[tagIdx + direction];
+      arr[tagIdx + direction] = temp;
+      autoSave();
+      renderTags();
+    }
+
+    function deleteBaseTag(catIdx, type, tagIdx) {
+      const deletedTag = TAG_CATEGORIES[catIdx][type][tagIdx];
+      TAG_CATEGORIES[catIdx][type].splice(tagIdx, 1);
+      studentsData.forEach(s => { s.selectedTags = s.selectedTags.filter(t => t !== deletedTag); });
+      autoSave();
+      renderTags();
+    }
+
+    function addBaseTag(catIdx, type) {
+      const input = document.getElementById(`newBaseTag_${catIdx}_${type}`);
+      const val = input.value.trim();
+      if (val && !TAG_CATEGORIES[catIdx][type].includes(val)) {
+        TAG_CATEGORIES[catIdx][type].push(val);
+        input.value = '';
+        autoSave();
+        renderTags();
+      }
+    }
+
+    function moveGlobalTagManage(catIdx, tagIdx, direction) {
+      const arr = globalCustomTags[catIdx];
+      if (tagIdx + direction < 0 || tagIdx + direction >= arr.length) return;
+      const temp = arr[tagIdx];
+      arr[tagIdx] = arr[tagIdx + direction];
+      arr[tagIdx + direction] = temp;
+      autoSave();
+      renderTags();
+    }
+
+    function deleteGlobalTagManage(catIdx, tagIdx) {
+      const deletedTag = globalCustomTags[catIdx][tagIdx];
+      globalCustomTags[catIdx].splice(tagIdx, 1);
+      studentsData.forEach(s => { s.selectedTags = s.selectedTags.filter(t => t !== deletedTag); });
+      autoSave();
+      renderTags();
+    }
+
+    function addGlobalTagManage(catIdx) {
+      const input = document.getElementById(`newManageTag_${catIdx}_global`);
+      const val = input.value.trim();
+      if (val && !globalCustomTags[catIdx].includes(val)) {
+        globalCustomTags[catIdx].push(val);
+        input.value = '';
+        autoSave();
+        renderTags();
+      }
+    }
+
+    function renderEditTagHTML(tag, catIdx, type, tagIdx, themeConfig) {
+      return `
+        <div class="inline-flex items-center gap-1 ${themeConfig.bg} border ${themeConfig.border} pl-2 pr-1 py-1 rounded-md shadow-sm mb-2 mr-2">
+          <span class="text-xs sm:text-sm font-medium ${themeConfig.text} whitespace-nowrap">${tag}</span>
+          <div class="flex items-center bg-white rounded border ${themeConfig.btnBorder} ml-1">
+            <button onclick="${type === 'global' ? `moveGlobalTagManage(${catIdx}, ${tagIdx}, -1)` : `moveBaseTag(${catIdx}, '${type}', ${tagIdx}, -1)`}" class="p-1 text-slate-400 ${themeConfig.hover} border-r ${themeConfig.btnBorder}" title="往前"><i data-lucide="chevron-left" class="w-3 h-3"></i></button>
+            <button onclick="${type === 'global' ? `moveGlobalTagManage(${catIdx}, ${tagIdx}, 1)` : `moveBaseTag(${catIdx}, '${type}', ${tagIdx}, 1)`}" class="p-1 text-slate-400 ${themeConfig.hover} border-r ${themeConfig.btnBorder}" title="往後"><i data-lucide="chevron-right" class="w-3 h-3"></i></button>
+            <button onclick="${type === 'global' ? `deleteGlobalTagManage(${catIdx}, ${tagIdx})` : `deleteBaseTag(${catIdx}, '${type}', ${tagIdx})`}" class="p-1 text-slate-400 hover:text-rose-500" title="刪除"><i data-lucide="x" class="w-3 h-3"></i></button>
+          </div>
+        </div>
+      `;
+    }
+
+    // === UI 渲染 ===
+    function renderStudentList() {
+      const container = document.getElementById('studentListContainer');
+      let html = '';
+      studentsData.forEach(student => {
+        const isActive = student.id === currentId;
+        const hasInfo = student.name || student.classId;
+        const hasData = student.selectedTags.length > 0 || student.errorCount > 0 || student.errorPronunciation || student.textInterpretation;
+        
+        let classes = isActive 
+          ? 'bg-rose-700 text-white border-rose-700 shadow-md transform scale-105 z-10' 
+          : 'bg-rose-50/50 text-rose-800 hover:bg-rose-100 border-rose-100 hover:border-rose-300';
+          
+        html += `
+          <button onclick="setCurrentId(${student.id})" class="flex flex-col items-center justify-center p-2 h-14 sm:h-16 rounded-2xl transition-all relative border ${classes}">
+            <span class="text-base sm:text-lg font-bold leading-none">${student.id}</span>
+            ${hasInfo ? `<span class="text-[10px] mt-1 whitespace-nowrap overflow-hidden text-ellipsis w-full px-1 text-center hidden sm:block ${isActive ? 'text-rose-100' : 'text-rose-600/70'}">${student.name || student.classId}</span>` : ''}
+            ${hasData ? `<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full ${isActive ? 'bg-rose-300' : 'bg-green-500'}"></span>` : ''}
+          </button>
+        `;
+      });
+      container.innerHTML = html;
+    }
+
+    function renderMainHeader() {
+      const student = studentsData[currentId - 1];
+      document.getElementById('displayCurrentId').textContent = student.id;
+      document.getElementById('displayTagCount').textContent = student.selectedTags.length;
+      document.getElementById('inputClassId').value = student.classId;
+      document.getElementById('inputName').value = student.name;
+    }
+
+    function renderArticles() {
+      const container = document.getElementById('articlesContainer');
+      const student = studentsData[currentId - 1];
+      if (customArticles.length === 0) {
+        container.innerHTML = '';
+        return;
+      }
+      
+      let html = '';
+      customArticles.forEach(article => {
+        const isSelected = student.article === article;
+        const classes = isSelected ? 'bg-rose-100 border-rose-300 text-rose-800 font-medium shadow-sm' : 'bg-white border-rose-200 text-slate-600 hover:bg-rose-50';
+        html += `
+          <label class="flex items-start sm:items-center p-3 rounded-xl cursor-pointer transition-all border ${classes}">
+            <input type="radio" name="article" value="${article}" onchange="updateCurrentStudent('article', this.value)" ${isSelected ? 'checked' : ''} class="w-4 h-4 mt-0.5 sm:mt-0 text-rose-600 bg-rose-100 border-rose-300 focus:ring-rose-500 mr-3 flex-shrink-0">
+            <span class="text-sm sm:text-base leading-snug">${article}</span>
+          </label>
+        `;
+      });
+      container.innerHTML = html;
+    }
+
+    function renderTags() {
+      const container = document.getElementById('tagsContainer');
+      const student = studentsData[currentId - 1];
+      let html = '';
+
+      if (isManageMode) {
+        html += `
+          <div class="bg-amber-50 border border-amber-200 text-amber-800 p-3 sm:p-4 rounded-xl mb-6 font-bold flex items-center gap-2 shadow-sm animate-fade-in-down">
+            <i data-lucide="alert-circle" class="w-5 h-5 flex-shrink-0"></i>
+            <span class="text-sm">目前為「標籤編輯模式」，請直接在此畫面增刪排序標籤。完成後請點擊右上角「完成管理」。</span>
+          </div>
+        `;
+      }
+
+      TAG_CATEGORIES.forEach((category, idx) => {
+        html += `<div class="pb-6 border-b border-rose-100/60 last:border-0 last:pb-0">`;
+        
+        html += `
+          <div class="flex items-center gap-4 mb-4">
+            <h3 class="text-sm font-bold ${isManageMode ? 'text-amber-800 bg-amber-100' : 'text-rose-800 bg-rose-100'} px-4 py-1.5 rounded-full whitespace-nowrap transition-colors">${category.title}</h3>
+            <div class="flex-1 h-px ${isManageMode ? 'bg-amber-200' : 'bg-rose-200/50'}"></div>
+          </div>
+        `;
+
+        if (isManageMode) {
+          html += `<div class="bg-slate-50 border border-slate-200 p-4 rounded-xl space-y-4">`;
+          
+          const themeStr = { bg: 'bg-rose-50', border: 'border-rose-200', text: 'text-rose-900', btnBorder: 'border-rose-100', hover: 'hover:text-rose-600' };
+          html += `<div><span class="text-xs font-bold text-rose-800 mb-2 block">優點標籤：</span><div class="flex flex-wrap">`;
+          category.strengths.forEach((tag, tagIdx) => { html += renderEditTagHTML(tag, idx, 'strengths', tagIdx, themeStr); });
+          html += `</div><div class="flex gap-2 mt-1"><input type="text" id="newBaseTag_${idx}_strengths" placeholder="新增優點..." onkeypress="if(event.key === 'Enter') addBaseTag(${idx}, 'strengths')" class="w-32 px-2 py-1.5 text-xs sm:text-sm border border-rose-300 rounded outline-none focus:ring-1 focus:ring-rose-500"><button onclick="addBaseTag(${idx}, 'strengths')" class="px-3 py-1.5 bg-rose-500 text-white rounded text-xs sm:text-sm font-bold shadow-sm">新增</button></div></div>`;
+          
+          const themeWeak = { bg: 'bg-orange-50', border: 'border-orange-200', text: 'text-orange-900', btnBorder: 'border-orange-100', hover: 'hover:text-orange-600' };
+          html += `<div class="pt-2 border-t border-slate-200"><span class="text-xs font-bold text-orange-800 mb-2 block">缺點標籤：</span><div class="flex flex-wrap">`;
+          category.weaknesses.forEach((tag, tagIdx) => { html += renderEditTagHTML(tag, idx, 'weaknesses', tagIdx, themeWeak); });
+          html += `</div><div class="flex gap-2 mt-1"><input type="text" id="newBaseTag_${idx}_weaknesses" placeholder="新增缺點..." onkeypress="if(event.key === 'Enter') addBaseTag(${idx}, 'weaknesses')" class="w-32 px-2 py-1.5 text-xs sm:text-sm border border-orange-300 rounded outline-none focus:ring-1 focus:ring-orange-500"><button onclick="addBaseTag(${idx}, 'weaknesses')" class="px-3 py-1.5 bg-orange-500 text-white rounded text-xs sm:text-sm font-bold shadow-sm">新增</button></div></div>`;
+
+          const themeGlobal = { bg: 'bg-fuchsia-50', border: 'border-fuchsia-200', text: 'text-fuchsia-900', btnBorder: 'border-fuchsia-100', hover: 'hover:text-fuchsia-600' };
+          html += `<div class="pt-2 border-t border-slate-200"><span class="text-xs font-bold text-fuchsia-800 mb-2 block">中性/自訂標籤：</span><div class="flex flex-wrap">`;
+          (globalCustomTags[idx] || []).forEach((tag, tagIdx) => { html += renderEditTagHTML(tag, idx, 'global', tagIdx, themeGlobal); });
+          html += `</div><div class="flex gap-2 mt-1"><input type="text" id="newManageTag_${idx}_global" placeholder="新增中性標籤..." onkeypress="if(event.key === 'Enter') addGlobalTagManage(${idx})" class="w-32 px-2 py-1.5 text-xs sm:text-sm border border-fuchsia-300 rounded outline-none focus:ring-1 focus:ring-fuchsia-500"><button onclick="addGlobalTagManage(${idx})" class="px-3 py-1.5 bg-fuchsia-500 text-white rounded text-xs sm:text-sm font-bold shadow-sm">新增</button></div></div>`;
+          
+          html += `</div>`;
+
+        } else {
+          html += `<div class="space-y-3"><div class="flex flex-wrap gap-2">`;
+          category.strengths.forEach(tag => {
+            const isSelected = student.selectedTags.includes(tag);
+            const classes = isSelected ? 'bg-rose-500 border-rose-600 text-white font-bold shadow-sm' : 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100 hover:border-rose-300';
+            html += `<button onclick="toggleTag('${tag}')" class="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm transition-all border ${classes}">${tag}</button>`;
+          });
+          html += `</div>`;
+
+          html += `<div class="flex flex-wrap gap-2">`;
+          category.weaknesses.forEach(tag => {
+            const isSelected = student.selectedTags.includes(tag);
+            const classes = isSelected ? 'bg-orange-100 border-orange-300 text-orange-800 font-bold shadow-sm' : 'bg-white border-orange-200 text-orange-600 hover:bg-orange-50 hover:border-orange-300';
+            html += `<button onclick="toggleTag('${tag}')" class="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm transition-all border ${classes}">${tag}</button>`;
+          });
+          html += `</div>`;
+
+          if (globalCustomTags[idx] && globalCustomTags[idx].length > 0) {
+            html += `<div class="flex flex-wrap gap-2 pt-2">`;
+            globalCustomTags[idx].forEach(tag => {
+              const isSelected = student.selectedTags.includes(tag);
+              const classes = isSelected ? 'bg-fuchsia-500 border-fuchsia-600 text-white font-bold shadow-sm' : 'bg-fuchsia-50 border-fuchsia-200 text-fuchsia-700 hover:bg-fuchsia-100 hover:border-fuchsia-300';
+              html += `<button onclick="toggleTag('${tag}')" class="px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm transition-all border ${classes}">${tag}</button>`;
+            });
+            html += `</div>`;
+          }
+
+          // 向度 0 專屬：發音/變調錯誤
+          if (idx === 0) {
+            html += `
+              <div class="mt-4 p-3 bg-rose-50/50 border border-rose-100 rounded-xl relative">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-2">
+                  <div class="flex items-center gap-3">
+                    <label class="text-xs font-bold text-rose-700 flex items-center gap-1"><i data-lucide="plus" class="w-3 h-3"></i> 記錄發音/變調錯誤</label>
+                    <div class="flex items-center gap-1.5 bg-white px-2 py-0.5 rounded border border-rose-200 shadow-sm">
+                      <span class="text-xs font-bold text-slate-600 mr-1">計數</span>
+                      <button onclick="updateErrorCount(-1)" class="w-5 h-5 flex items-center justify-center bg-slate-100 hover:bg-slate-200 rounded text-slate-600 transition-colors">-</button>
+                      <span class="text-xs font-bold w-4 text-center">${student.errorCount}</span>
+                      <button onclick="updateErrorCount(1)" class="w-5 h-5 flex items-center justify-center bg-orange-100 hover:bg-orange-200 text-orange-600 rounded transition-colors">+</button>
+                    </div>
+                  </div>
+                  <label class="flex items-center gap-1.5 cursor-pointer text-xs text-slate-600 hover:text-rose-700">
+                    <input type="checkbox" onchange="updateCurrentStudent('useErrorPronunciation', this.checked)" ${student.useErrorPronunciation ? 'checked' : ''} class="w-3.5 h-3.5 text-rose-600 rounded border-rose-300 focus:ring-rose-500">
+                    將此欄位納入評語生成
+                  </label>
+                </div>
+                <textarea oninput="updateCurrentStudent('errorPronunciation', this.value)" placeholder="例如：某字未變調、入聲字收尾不乾淨..." class="w-full px-3 py-2 text-sm border border-rose-200 rounded-lg focus:ring-2 focus:ring-rose-300 outline-none text-slate-700 resize-none h-12 bg-white">${student.errorPronunciation}</textarea>
+              </div>
+            `;
+          }
+
+          // 向度 1 專屬：氣口細節補充
+          if (idx === 1) {
+            html += `
+              <div class="mt-4 p-3 bg-rose-50/50 border border-rose-100 rounded-xl relative">
+                <div class="flex items-center justify-between mb-2">
+                  <label class="text-xs font-bold text-rose-700 flex items-center gap-1"><i data-lucide="plus" class="w-3 h-3"></i> 氣口與情感細節補充</label>
+                  <label class="flex items-center gap-1.5 cursor-pointer text-xs text-slate-600 hover:text-rose-700">
+                    <input type="checkbox" onchange="updateCurrentStudent('useTextInterpretation', this.checked)" ${student.useTextInterpretation ? 'checked' : ''} class="w-3.5 h-3.5 text-rose-600 rounded border-rose-300 focus:ring-rose-500">
+                    將此欄位納入評語生成
+                  </label>
+                </div>
+                <textarea oninput="updateCurrentStudent('textInterpretation', this.value)" placeholder="例如：高潮處氣勢不足、結尾口吻極佳..." class="w-full px-3 py-2 text-sm border border-rose-200 rounded-lg focus:ring-2 focus:ring-rose-300 outline-none text-slate-700 resize-none h-16 bg-white">${student.textInterpretation}</textarea>
+              </div>
+            `;
+          }
+        }
+        
+        html += `</div></div>`;
+      });
+
+      container.innerHTML = html;
+      lucide.createIcons();
+    }
+
+    function renderAll() {
+      renderStudentList();
+      renderMainHeader();
+      renderArticles();
+      renderTags();
+    }
+
+    // === 互動 ===
+    function setCurrentId(id) {
+      if(isManageMode) toggleManageMode(); 
+      currentId = id;
+      renderAll();
+    }
+
+    function updateCurrentStudent(key, value) {
+      const student = studentsData[currentId - 1];
+      student[key] = value;
+      if (key === 'classId' || key === 'name') renderStudentList();
+      autoSave();
+    }
+
+    function toggleTag(tag) {
+      if (isManageMode) return;
+      const student = studentsData[currentId - 1];
+      if (student.selectedTags.includes(tag)) {
+        student.selectedTags = student.selectedTags.filter(t => t !== tag);
+      } else {
+        student.selectedTags.push(tag);
+      }
+      autoSave();
+      renderStudentList();
+      renderMainHeader();
+      renderTags();
+    }
+
+    function updateErrorCount(delta) {
+      const student = studentsData[currentId - 1];
+      student.errorCount = Math.max(0, student.errorCount + delta);
+      autoSave();
+      renderStudentList();
+      renderTags();
+    }
+
+    function addCustomArticle() {
+      const input = document.getElementById('newArticleInput');
+      const val = input.value.trim();
+      if (val && !customArticles.includes(val)) {
+        customArticles.push(val);
+        input.value = '';
+        autoSave();
+        renderArticles();
+        showToast("已新增全域朗讀篇目");
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('hidden');
+      setTimeout(() => toast.classList.add('hidden'), 3000);
+    }
+
+    function showAIModal() { document.getElementById('aiModal').classList.remove('hidden'); }
+    function closeAIModal() { document.getElementById('aiModal').classList.add('hidden'); }
+
+    // === 匯出與匯入 ===
+    function exportData() {
+      const data = { version: 'HTML_TW_1.0', customArticles, globalCustomTags, TAG_CATEGORIES, studentsData };
+      const blob = new Blob([JSON.stringify(data)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `台語朗讀評語設定檔_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      showToast("已下載設定檔");
+    }
+
+    function importData(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        try {
+          const data = JSON.parse(event.target.result);
+          if (data.studentsData) studentsData = data.studentsData;
+          if (data.globalCustomTags) globalCustomTags = data.globalCustomTags;
+          if (data.customArticles) customArticles = data.customArticles;
+          if (data.TAG_CATEGORIES) TAG_CATEGORIES = data.TAG_CATEGORIES;
+          autoSave();
+          renderAll();
+          showToast("資料匯入成功！");
+        } catch (err) { showToast("匯入失敗：檔案格式錯誤"); }
+      };
+      reader.readAsText(file);
+      e.target.value = null; 
+    }
+
+    function exportToPDF() {
+      const hasDataStudents = studentsData.filter(s => 
+        s.selectedTags.length > 0 || s.article || s.name || s.classId || s.textInterpretation || s.errorPronunciation || s.errorCount > 0
+      );
+
+      if (hasDataStudents.length === 0) {
+        showToast("目前沒有任何選手資料可匯出！");
+        return;
+      }
+
+      const printWindow = window.open('', '_blank');
+      const htmlContent = `
+        <!DOCTYPE html>
+        <html>
+          <head>
+            <title>台語朗讀評語總表</title>
+            <meta charset="utf-8">
+            <style>
+              body { font-family: 'Microsoft JhengHei', 'PingFang TC', sans-serif; padding: 20px; color: #333; }
+              h1 { text-align: center; color: #be123c; margin-bottom: 20px; }
+              table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 13px; }
+              th, td { border: 1px solid #fda4af; padding: 10px; text-align: left; vertical-align: top; }
+              th { background-color: #fff1f2; font-weight: bold; color: #9f1239; }
+              .text-center { text-align: center; }
+              .tags { color: #e11d48; font-size: 12px; }
+              .interpretation { color: #c026d3; font-size: 12px; font-style: italic; margin-top: 4px; }
+              .error-pron { color: #ea580c; font-size: 12px; margin-top: 4px; }
+              @media print {
+                @page { margin: 1cm; size: landscape; }
+                body { padding: 0; }
+                .no-print { display: none; }
+              }
+            </style>
+          </head>
+          <body>
+            <div class="no-print" style="background: #fff1f2; padding: 15px; text-align: center; border: 1px solid #fecdd3; margin-bottom: 20px; border-radius: 8px;">
+              <strong style="color: #be123c;">列印提示：</strong> 請在列印對話框中，將目的地選項更改為<strong>「另存為 PDF (Save as PDF)」</strong>即可完美匯出。
+              <button onclick="window.print()" style="margin-left: 15px; padding: 6px 12px; background: #e11d48; color: white; border: none; border-radius: 4px; cursor: pointer;">立即列印 / 存為 PDF</button>
+            </div>
+            <h1>台語朗讀評語總表 (快記版)</h1>
+            <table>
+              <thead>
+                <tr>
+                  <th width="5%" class="text-center">座號</th>
+                  <th width="8%" class="text-center">班級</th>
+                  <th width="12%" class="text-center">姓名</th>
+                  <th width="15%">篇目</th>
+                  <th width="60%">表現點 / 手動紀錄</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${hasDataStudents.map(s => `
+                  <tr>
+                    <td class="text-center font-bold">${s.id}</td>
+                    <td class="text-center">${s.classId || '-'}</td>
+                    <td class="text-center font-bold">${s.name || '-'}</td>
+                    <td>${s.article || '-'}</td>
+                    <td>
+                      <div class="tags">${s.selectedTags.join('、') || '-'}</div>
+                      ${s.errorCount > 0 ? `<div class="error-pron">【發音錯誤計數】共 ${s.errorCount} 處</div>` : ''}
+                      ${s.errorPronunciation ? `<div class="error-pron">【發音/變調紀錄】${s.errorPronunciation}</div>` : ''}
+                      ${s.textInterpretation ? `<div class="interpretation">【氣口/情感補充】${s.textInterpretation}</div>` : ''}
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+            <script>
+              window.onload = () => { setTimeout(() => window.print(), 800); }
+            <\/script>
+          </body>
+        </html>
+      `;
+      printWindow.document.write(htmlContent);
+      printWindow.document.close();
+    }
+
+    // 啟動初始化
+    document.getElementById('currentYear').textContent = new Date().getFullYear();
+    loadSavedData();
+    renderAll();
+    lucide.createIcons();
+
+  </script>
+</body>
+</html>
